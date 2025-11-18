@@ -6,20 +6,20 @@ import { AuthContext } from '../../src/services/auth/authContext';
 export default function PrivateLayout() {
   const { logged, restored } = useContext(AuthContext);
 
-  // Espera a restaurar el estado (evita parpadeos)
+  // Mientras se restaura el estado, muestra loader
   if (!restored) {
     return (
-      <View style={{flex:1,alignItems:'center',justifyContent:'center',backgroundColor:'#5c3b99'}}>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#5c3b99' }}>
         <ActivityIndicator size="large" color="#fff" />
       </View>
     );
   }
 
-  // Si no está logueado => fuera
+  // Si NO hay sesión → nunca renderiza las privadas
   if (!logged) {
     return <Redirect href="/(public)/login" />;
   }
 
-  // Autenticado => carga la pantalla de /(app)
-    return ( <Slot/> );
+  // Usuario autenticado → muestra las rutas privadas
+  return <Slot />;
 }

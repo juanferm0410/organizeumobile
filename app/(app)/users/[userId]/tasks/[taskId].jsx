@@ -1,52 +1,65 @@
-import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { ScrollView, View, Text, StyleSheet } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { api } from '../../../../../src/services/api/api';
-import { router } from 'expo-router';
-import { Title } from '../../../../../src/components/title/Title';
-import { Button } from '../../../../../src/components/button/Button';
-import { colors } from '../../../../../src/theme/colors';
-import { styles } from '../../../../../src/theme/styles';
-import { sp } from '../../../../../dimensions';
 import { Feather } from '@expo/vector-icons';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { colors } from '../../../../../src/assets/styles/colors';
+import { sp } from '../../../../../src/assets/styles/screen';
+import { styles } from '../../../../../src/assets/styles/styles';
+import { Button } from '../../../../../src/components/button/Button';
+import { Loading } from '../../../../../src/components/loading/Loading';
+import { Title } from '../../../../../src/components/title/Title';
+import { api } from '../../../../../src/services/api/api';
 
-export default function Task(){
+const usersEndpoint = process.env.EXPO_PUBLIC_ENDPOINT_USERS;
+
+export default function Task() {
   const { userId, taskId } = useLocalSearchParams();
-  const [task,setTask]=useState({});
+  const [task, setTask] = useState({});
+  const [loading, setLoading] = useState(true);
 
-  useEffect(() => { ( async () => { 
-    try{ 
-        const token = await AsyncStorage.getItem('token');
-        const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
-        const response = await api.get(`/users/${userId}/tasks/${taskId}`, { headers });
-        setTask(response?.data?.task || {}); 
-    } catch(e) { console.log('task', e?.message);} })(); },[userId,taskId]);
-  
-  return(
-    <ScrollView style={styles.box} contentContainerStyle={{alignItems:'center', paddingVertical:sp(styles.gapXL)}}>
+  useEffect(() => {
+    (async () => {
+      try {
+        const response = await api.get(`${usersEndpoint}/${userId}/tasks/${taskId}`);
+        setTask(response?.data?.task || {});
+      } catch (e) {
+        console.log('task', e?.message);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [userId, taskId]);
+
+  // Loading fallback
+  if (loading) {
+    return <Loading label={'Cargando tarea... '} />;
+  }
+
+  return (
+    <ScrollView style={styles.box} contentContainerStyle={{ alignItems: 'center', paddingVertical: sp(styles.gapXL) }}>
       <View style={styles.container}>
-        <View style={{display:'flex', flexDirection:"row", alignItems:'center', justifyContent:'space-between', marginHorizontal:sp(30), marginBottom:sp(30)}}>
-          <Feather name="star" size={36} color={colors.white} style={{marginRight:28}}/>
-          <View style={{display:'flex', backgroundColor:'#28053f', borderRadius:sp(12), paddingHorizontal:sp(8), paddingBottom:sp(8)}}>
-            <Text style={[s.h, { color:colors.white, paddingVertical:sp(1) }]}>{'Fecha de entrega:'}</Text>
-            <View style={{display:'flex', flexDirection:"row", backgroundColor:'#28053f', borderRadius:sp(12)}}>
-              <Text style={[s.h, { backgroundColor:colors.lightgray, borderRadius:sp(8) }]}>{task?.date || 'Fecha'}</Text>
-              <Text style={[s.h, { backgroundColor:colors.lightgray, borderRadius:sp(8), marginLeft:sp(12) }]}>{task?.time || 'Hora'}</Text>
+        <View style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginHorizontal: sp(30), marginBottom: sp(30) }}>
+          <Feather name="star" size={36} color={colors.white} style={{ marginRight: 28 }} />
+          <View style={{ display: 'flex', backgroundColor: '#28053f', borderRadius: sp(12), paddingHorizontal: sp(8), paddingBottom: sp(8) }}>
+            <Text style={[s.label, { color: colors.white, paddingVertical: sp(1) }]}>{'Fecha de entrega:'}</Text>
+            <View style={{ display: 'flex', flexDirection: 'row', backgroundColor: '#28053f', borderRadius: sp(12) }}>
+              <Text style={[s.h, { backgroundColor: colors.lightgray, borderRadius: sp(8) }]}>{task?.date || ''}</Text>
+              <Text style={[s.h, { backgroundColor: colors.lightgray, borderRadius: sp(8), marginLeft: sp(12) }]}>{task?.time || ''}</Text>
             </View>
           </View>
         </View>
 
-        <Title>{task?.name || 'Tarea'}</Title>
-        <Text style={[s.h, {color:colors.white, fontSize:sp(32), fontStyle:'italic' }]}>{task?.message || 'Mensaje'}</Text>
+        <Title>{task?.name || ''}</Title>
+        <Text style={[s.h, { color: colors.white, fontSize: sp(32), fontStyle: 'italic' }]}>{task?.message || ''}</Text>
 
-        <Button label='Regresar' fallbackLabel='Regresando...' onPress={() => router.replace({ pathname: '/(app)/home', params: { userId: userId } })} />
+        <Button label="Regresar" fallbackLabel="Regresando..." onPress={() => router.replace({ pathname: '/(app)/home', params: { userId: userId } })} backgroundColor={colors.button} />
       </View>
     </ScrollView>
   );
 }
-const s=StyleSheet.create({ 
-  box:{flex:1,padding:20,backgroundColor:colors.bg}, 
-  p:{color:'#6b7280'}, 
-  h:{fontSize:16,marginTop:8,padding:6,textAlign:'center'} 
+const s = StyleSheet.create({
+  box: { flex: 1, padding: 20, backgroundColor: colors.bg },
+  p: { color: '#6b7280' },
+  h: { fontSize: 12, marginTop: 8, padding: 6, textAlign: 'center' },
+  label: { fontSize: 10, marginTop: 6, padding: 6, textAlign: 'center' },
 });

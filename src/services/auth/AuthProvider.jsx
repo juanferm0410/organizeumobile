@@ -1,44 +1,57 @@
-import { useEffect, useReducer } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useEffect, useReducer } from 'react';
+import { types } from './types/types';
 import { AuthContext } from './authContext';
 import { authReducer } from './authReducer';
-import { types } from '../../types/types';
 
-const initialState = { logged: false, user: null, restored: false };
+const initialState = {
+  user: null,
+  logged: false,
+  restored: false,
+};
 
 export function AuthProvider({ children }) {
   const [state, dispatch] = useReducer(authReducer, initialState);
 
-  // Restaurar estado al arrancar (equivalente a init + sessionStorage)
+  // Restaurar estado al arrancar
   useEffect(() => {
     (async () => {
       try {
         const raw = await AsyncStorage.getItem('user');
+
         if (raw) {
-          const user = JSON.parse(raw);
-          dispatch({ type: types.login, payload: user });
+          const saved = JSON.parse(raw);
+          dispatch({
+            type: types.restore,
+            payload: { user: saved, logged: true },
+          });
+        } else {
+          dispatch({
+            type: types.restore,
+            payload: { user: null, logged: false },
+          });
         }
-      } catch {}
-      dispatch({ type: types.restore }); // marca que ya restauró
+      } catch {
+        dispatch({
+          type: types.restore,
+          payload: { user: null, logged: false },
+        });
+      }
     })();
   }, []);
 
-  // Persistir cambios (equivalente al useEffect con localStorage)
+  // Persistir cambios
   useEffect(() => {
     (async () => {
       try {
-        if (state?.logged) {
-          await AsyncStorage.setItem('user', JSON.stringify({logged:state.logged, user:state.user.name, restored:state.restored}));
+        if (state.logged && state.user) {
+          await AsyncStorage.setItem('user', JSON.stringify(state.user));
         } else {
           await AsyncStorage.removeItem('user');
         }
       } catch {}
     })();
-  }, [state?.logged, state?.user]);
+  }, [state.logged, state.user]);
 
-  return (
-    <AuthContext.Provider value={{ user: state.user, logged: state.logged, restored: state.restored, dispatch }}>
-      {children}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={{ ...state, dispatch }}>{children}</AuthContext.Provider>;
 }

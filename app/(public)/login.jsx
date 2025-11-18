@@ -1,69 +1,76 @@
-import { useContext, useState } from 'react';
-import { ScrollView, View, Text, Pressable } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { AuthContext } from '../../src/services/auth/authContext';
-import { types } from '../../src/types/types';
-import { api } from '../../src/services/api/api';
 import { router } from 'expo-router';
-import { Title } from '../../src/components/title/Title';
-import { Label } from '../../src/components/label/Label';
-import { Input } from '../../src/components/input/Input';
+import { useContext, useState } from 'react';
+import { ScrollView, View } from 'react-native';
+import { colors } from '../../src/assets/styles/colors';
+import { styles } from '../../src/assets/styles/styles';
+import { AppAlert } from '../../src/components/alert/AppAlert';
 import { Button } from '../../src/components/button/Button';
-import { sp, fs } from '../../dimensions';
-import { colors } from '../../src/theme/colors';
-import { styles } from '../../src/theme/styles';
+import { Input } from '../../src/components/input/Input';
+import { Label } from '../../src/components/label/Label';
+import { Title } from '../../src/components/title/Title';
+import { errorLines } from '../../src/helpers/errorLines';
+import { api } from '../../src/services/api/api';
+import { AuthContext } from '../../src/services/auth/authContext';
+import { types } from '../../src/services/auth/types/types';
+import { useAlert } from '../../src/hooks/useAlert';
 
-export default function Login(){
+const authEndpoint = process.env.EXPO_PUBLIC_ENDPOINT_AUTH;
+
+export default function Login() {
   const { dispatch } = useContext(AuthContext);
-  const [username,setUsername] = useState('');
-  const [password,setPassword] = useState('');
-  const [loading,setLoading] = useState(false);
-  const [err,setErr] = useState('');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const { alert, showError, hideAlert } = useAlert();
 
   const handleLogin = async () => {
-    setErr('');
     setLoading(true);
     try {
-      const r = await api.post('/auth/login', { username, password });
-      const d = r?.data ?? {};
-      if (d?.token) await AsyncStorage.setItem('token', String(d.token));
-      if (d?.id)    await AsyncStorage.setItem('userId', String(d.id));
-      dispatch({ type: types.login, payload: d?.user ?? { name: username } });
-      router.replace({ pathname: '/(app)/home', params: { userId: String(d.id) } });
+      const response = await api.post(authEndpoint, { username, password });
+      const data = response?.data ?? {};
+
+      if (data?.token) {
+        await AsyncStorage.setItem('token', String(data.token));
+      }
+
+      dispatch({
+        type: types.login,
+        payload: { id: String(data?.id), name: username },
+      });
     } catch (e) {
-      setErr(String(e?.response?.data?.message || e?.response?.data?.error?.message || e?.message || 'No se pudo iniciar sesión'));
+      const lines = errorLines(e);
+      const message = lines.length > 0 ? lines : ['No se pudo iniciar sesión'];
+
+      // usa el hook en lugar del estado local de alerta
+      showError('Error', message);
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <ScrollView style={styles.box} contentContainerStyle={{alignItems:'center', paddingVertical:sp(styles.gapXL)}}>
-      <View style={styles.container}>
-        <Title>INICIAR SESION</Title>
-        <Label>Ingresa tu usuario</Label>
-        <Input value={username} onChangeText={setUsername} isIcon={true} icon="person-circle-outline" keyboardType="email-address" autoCapitalize="none" />
+    <>
+      <ScrollView style={styles.box} contentContainerStyle={styles.view} keyboardShouldPersistTaps="handled">
+        <View style={styles.container}>
+          <Title>INICIAR SESION</Title>
 
-        <Label>Ingresa tu contraseña</Label>
-        <Input value={password} onChangeText={setPassword} secureTextEntry isIcon={true} icon="lock-closed-outline" autoCapitalize="none" />
+          <Label>Ingresa tu usuario</Label>
+          <Input value={username} onChangeText={setUsername} isIcon={true} icon="person-circle-outline" keyboardType="email-address" autoCapitalize="none" />
 
-        <Button label='Ingresar' fallbackLabel='Cargando...' onPress={handleLogin} disabled={loading} />
-        <Button label='Registrarse' fallbackLabel='Registrando...' onPress={()=>router.push('/(public)/register')} />
+          <Label>Ingresa tu contraseña</Label>
+          <Input value={password} onChangeText={setPassword} secureTextEntry isIcon={true} icon="lock-closed-outline" autoCapitalize="none" />
 
-        {/* ¿Olvidaste tu contraseña? — borde rojo fino + padding vertical (como Register) */}
-        <Pressable
-          onPress={()=>router.push('/(public)/recover')}
-          style={{backgroundColor:'#d00000', borderRadius:sp(styles.radius+2), padding:sp(1), marginTop:sp(12)}}
-        >
-          <View style={{backgroundColor:colors.black, height:sp(styles.btnH), borderRadius:sp(styles.radius+2), alignItems:'center', justifyContent:'center'}}>
-            <Text style={{color:colors.white, fontSize:fs(16), fontWeight:'800'}}>
-              ¿Olvidaste tu contraseña?
-            </Text>
+          <View style={styles.actions}>
+            <Button label="Ingresar" fallbackLabel="Cargando..." onPress={handleLogin} disabled={loading} backgroundColor={colors.button} />
+            <Button label="Registrarse" fallbackLabel="Registrando..." onPress={() => router.push('/(public)/register')} backgroundColor={colors.button} />
+            <Button label="¿Olvidaste tu contraseña?" onPress={() => router.push('/(public)/password-recover')} backgroundColor={colors.black} borderWidth={1} borderColor={colors.red} borderStyle="solid" />
           </View>
-        </Pressable>
+        </View>
+      </ScrollView>
 
-        {!!err && <Text style={{color:colors.white, textAlign:'center', marginTop:sp(10), fontSize:fs(14)}}>{err}</Text>}
-      </View>
-    </ScrollView>
+      <AppAlert visible={alert.visible} title={alert.title} message={alert.message} buttons={alert.buttons} type={alert.type} btnColor={colors.black} onClose={hideAlert} />
+    </>
   );
 }
